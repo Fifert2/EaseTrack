@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5ec">
+  <meta name="description" content="EaseTrack: a mobile prototype for recovery check-ins, mood tracking and support. Demo with fictional data.">
+  <title>EaseTrack · Demo</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="signed-out">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="app">
+    <header class="topbar">
+      <span class="time" id="clock" aria-label="Current time"></span>
+      <a class="brand" href="#home" aria-label="EaseTrack home">EaseTrack</a>
+      <button class="profile-btn" id="profileBtn" data-action="profile" aria-haspopup="menu" aria-label="Demo profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 19c1.2-3.2 3.7-4.6 6.5-4.6s5.3 1.4 6.5 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
+    </header>
+    <div class="banner" role="note">
+      <strong>Demo mode · fictional data.</strong> Not a medical test. In crisis? <a href="tel:988">Call or text 988</a> or see <a href="#resources">Resources</a>.
+    </div>
+    <nav class="tabs" aria-label="Main">
+      <a href="#resources">Resources</a>
+      <a href="#logs">Logs</a>
+      <a href="#mood">Mood</a>
+      <a href="#rewards">Rewards</a>
+    </nav>
+    <main id="main" tabindex="-1"></main>
+    <div class="surveybar">
+      <button id="surveyBtn" data-action="open-survey">Take Daily Survey</button>
+    </div>
+  </div>
+  <div id="overlay-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
+
+  <script src="src/util.js"></script>
+  <script src="src/seed.js"></script>
+  <script src="src/store.js"></script>
+  <script src="src/scan.js"></script>
+  <script src="src/charts.js"></script>
+  <script src="src/screens.js"></script>
+  <script src="src/survey.js"></script>
+  <script src="src/logs.js"></script>
+  <script src="src/mood.js"></script>
+  <script src="src/rewards.js"></script>
+  <script src="src/resources.js"></script>
+  <script src="src/tags.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
