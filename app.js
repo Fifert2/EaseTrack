@@ -57,6 +57,7 @@
     if (name === 'log') root.innerHTML = V.logDetail(arg);
     if (name === 'tags') root.innerHTML = V.tags();
     if (name === 'menu') root.innerHTML = menu();
+    if (name === 'admin') root.innerHTML = admin();
     const form = root.querySelector('#surveyForm');
     if (form) ET.syncSurveySave(form);
     const focusable = root.querySelector('.sheet h2, .menu button');
@@ -79,27 +80,69 @@
         <span class="muted small">${ET.esc(ET.ACCOUNT.email)}</span>
         <span class="muted small">${ET.esc(ET.ACCOUNT.program)}</span>
       </div>
-      <div class="menu-group" role="group" aria-label="Next demo reading">
-        <span class="mini-title">Next device reading</span>
-        <div class="seg">
-          <button role="menuitemradio" aria-checked="${S.prefs.nextReading === 'clean'}" class="${S.prefs.nextReading === 'clean' ? 'on' : ''}" data-action="reading" data-v="clean">Nothing detected</button>
-          <button role="menuitemradio" aria-checked="${S.prefs.nextReading === 'detected'}" class="${S.prefs.nextReading === 'detected' ? 'on' : ''}" data-action="reading" data-v="detected">Alcohol detected</button>
-        </div>
-      </div>
+      <button role="menuitem" data-action="open-admin">Admin (showcase)</button>
       <button role="menuitem" data-action="open-tags">Key tags and NFC</button>
       <button role="menuitem" data-action="reset">Reset demo</button>
       ${S.state.signedIn ? '<button role="menuitem" data-action="sign-out">Sign out</button>' : ''}
       <p class="fine">Saved on: ${S.storage === 'device' ? 'this device' : 'memory only (storage unavailable)'}</p>
     </div>`;
 
+  // Presenter controls: what the Check In button reads, which substance a detected check-in shows, time skip.
+  const admin = () => {
+    const p = S.prefs;
+    const st = S.state;
+    const opt = (action, val, cur, label) =>
+      `<button data-action="${action}" data-v="${val}" aria-pressed="${cur === val}" class="${cur === val ? 'on' : ''}">${label}</button>`;
+    return `
+      <div class="sheet-backdrop" data-action="close-overlay"></div>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+        <div class="sheet-grip" aria-hidden="true"></div>
+        <h2 id="adminTitle">Admin (showcase only)</h2>
+        <p class="sub">Presenter controls. Judges never need this screen.</p>
+        <h3 class="mini-title">The Check In button reads</h3>
+        <div class="seg">${opt('reading', 'clean', p.nextReading, 'Nothing detected')}${opt('reading', 'detected', p.nextReading, 'Substance detected')}</div>
+        <h3 class="mini-title">Substance for a detected check-in</h3>
+        <div class="choices">${ET.SUBSTANCES.map((x) => opt('substance', x.key, p.detectedSubstance, ET.esc(x.name))).join('')}</div>
+        <p class="fine">The substance-detected key tag uses this too.</p>
+        <h3 class="mini-title">Time skip</h3>
+        <p class="small">${
+          st.sim
+            ? `<strong>On</strong> · simulated day ${S.simDay()}, ${ET.fmtDate(st.demoDate)}. Each new check-in moves to the next day.`
+            : '<strong>Off</strong> · one check-in per day, like real use.'
+        }</p>
+        <div class="admin-actions">
+          <button class="btn ${st.sim ? 'primary' : 'ghost'} small" data-action="sim-toggle" aria-pressed="${!!st.sim}">${st.sim ? 'Turn time skip off' : 'Turn time skip on'}</button>
+          <button class="btn ghost small" data-action="skip-day">Skip a day (missed check-in)</button>
+          <button class="btn ghost small" data-action="fresh-week">Start a fresh week</button>
+        </div>
+        <label class="toggle-row"><input type="checkbox" data-action="quick-toggle" ${p.quickScans ? 'checked' : ''}> Quick scans: 2 seconds instead of 10</label>
+        <div class="sheet-actions">
+          <button class="btn ghost" data-action="open-tags">Key tags and NFC</button>
+          <button class="btn ghost" data-action="reset">Reset demo</button>
+          <button class="btn primary" data-action="close-overlay">Done</button>
+        </div>
+      </div>`;
+  };
+
   /* ---------- check-in ---------- */
-  ET.startScan = () => {
+  // mode: 'clean' or 'detected' from a key tag; none = the admin setting for the button.
+  ET.startScan = (mode) => {
     if (!S.state.signedIn) {
-      ET.ui.pendingTag = 'checkin';
+      ET.ui.pendingTag = mode || 'button';
       render();
       return;
     }
     if (scanning || ET.scan.running) return; // block double starts
+    // Once today has a check-in, the next scan belongs to the next day: always for a key tag,
+    // and for the on-screen button only while time skip is on.
+    if (S.state.sim || mode) {
+      const t = S.rec(S.state.demoDate);
+      if (t && t.scanCompleted) {
+        if (!S.state.sim) S.setSim(true);
+        S.advanceDay();
+      }
+    }
+    ET.ui.scanMode = mode || null;
     closeOverlay();
     if (route() !== 'home') history.replaceState(null, '', location.pathname + location.search + '#home');
     scanning = true;
@@ -122,7 +165,7 @@
       () => {
         scanning = false;
         document.body.classList.remove('is-scanning');
-        const res = S.commitScan();
+        const res = S.commitScan(ET.ui.scanMode);
         ET.ui.lastScan = res;
         ET.ui.resultDate = S.state.demoDate;
         ET.go('result');
@@ -152,7 +195,7 @@
 
   ET.runTagAction = (action) => {
     if (action === 'reset') ET.resetDemo();
-    if (action === 'checkin') ET.startScan();
+    if (action === 'clean' || action === 'detected') ET.startScan(action);
   };
 
   const signIn = () => {
@@ -162,7 +205,7 @@
     if (location.hash !== '#home') history.replaceState(null, '', location.pathname + location.search + '#home');
     render();
     if (res.unlocked.length) ET.toast(`Signed in. Milestone unlocked: <strong>${ET.esc(res.unlocked.map((m) => m.name).join(', '))}</strong>`, 4200);
-    if (pending === 'checkin') setTimeout(ET.startScan, 350);
+    if (pending) setTimeout(() => ET.startScan(pending === 'button' ? undefined : pending), 350);
   };
 
   /* ---------- events ---------- */
@@ -210,10 +253,58 @@
         if (overlay && overlay.name === 'menu') closeOverlay();
         else ET.renderOverlay('menu');
         break;
+      case 'open-admin':
+        ET.renderOverlay('admin');
+        break;
       case 'reading':
         S.prefs.nextReading = el.dataset.v;
         S.savePrefs();
-        ET.renderOverlay('menu');
+        ET.renderOverlay('admin');
+        break;
+      case 'substance':
+        S.prefs.detectedSubstance = el.dataset.v;
+        S.savePrefs();
+        ET.renderOverlay('admin');
+        break;
+      case 'quick-toggle':
+        S.prefs.quickScans = el.checked;
+        S.savePrefs();
+        break;
+      case 'sim-toggle':
+        S.setSim(!S.state.sim);
+        ET.renderOverlay('admin');
+        render();
+        break;
+      case 'skip-day': {
+        if (!S.state.sim) S.setSim(true);
+        const missed = S.state.demoDate;
+        S.advanceDay();
+        ET.renderOverlay('admin');
+        render();
+        ET.toast(`Skipped ${ET.esc(ET.fmtDate(missed))}. Now ${ET.esc(ET.fmtDate(S.state.demoDate))}.`);
+        break;
+      }
+      case 'next-day':
+        // Time skip: move to the next simulated day; everything logged so far stays.
+        if (!S.state.sim) S.setSim(true);
+        S.advanceDay();
+        ET.ui.lastScan = null;
+        ET.go('home');
+        ET.toast(`Now ${ET.esc(ET.fmtDate(S.state.demoDate))}. Tap Check In or scan a tag.`);
+        break;
+      case 'sim-on':
+        S.setSim(true);
+        render();
+        ET.toast('Time skip on: each new check-in logs the next day. Turn it off in Admin.', 4200);
+        break;
+      case 'fresh-week':
+        ET.scan.cancel();
+        S.freshWeek();
+        ET.ui = { resultDate: null, lastScan: null, moodRange: 7, pendingTag: null };
+        closeOverlay();
+        if (location.hash !== '#home') history.replaceState(null, '', location.pathname + location.search + '#home');
+        render();
+        ET.toast('Fresh week: empty history, time skip on. Each check-in is a new day.', 4200);
         break;
       case 'open-tags':
         ET.renderOverlay('tags');
@@ -253,12 +344,12 @@
     }
     if (e.target.id === 'surveyForm') {
       e.preventDefault();
-      const { lowMood, worry } = ET.readSurveyForm(e.target);
-      if (lowMood === null && worry === null) return;
-      const res = S.saveSurvey(lowMood, worry);
+      const { lowMood, lowInterest, activity } = ET.readSurveyForm(e.target);
+      if (lowMood === null && lowInterest === null && activity === null) return;
+      const res = S.saveSurvey(lowMood, lowInterest, activity);
       closeOverlay();
       let msg = res.firstSave ? '<strong>+5 points</strong> for your Daily Survey' : 'Survey updated. Points unchanged.';
-      if (res.bonus) msg += ' · <strong>+5 bonus</strong>: ratings improved';
+      if (res.activityPts) msg += ' · <strong>+5</strong> for doing something you enjoy';
       if (res.unlocked.length) msg += ` · Unlocked: ${ET.esc(res.unlocked.map((m) => m.name).join(', '))}`;
       ET.go('mood');
       ET.toast(msg, 4200);
@@ -296,10 +387,10 @@
   render();
   if (S.recovered) ET.toast('Saved demo data was unreadable, so the demo was restored.');
   if (urlTag === 'reset') ET.resetDemo();
-  if (urlTag === 'checkin') {
-    if (S.state.signedIn) setTimeout(ET.startScan, 400);
+  if (urlTag === 'clean' || urlTag === 'detected') {
+    if (S.state.signedIn) setTimeout(() => ET.startScan(urlTag), 400);
     else {
-      ET.ui.pendingTag = 'checkin';
+      ET.ui.pendingTag = urlTag;
       render();
     }
   }

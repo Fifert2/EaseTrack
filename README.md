@@ -22,10 +22,10 @@ Push this folder to a GitHub repo and turn on **Settings > Pages > Deploy from b
 2. **Sign in** with the prefilled demo account. Streak goes 6 to 7 and **First week logged** unlocks.
 3. Tap **Check In** (or tap the check-in key tag). Explain positive reinforcement during the 10 second read.
 4. Result: **+10 points** (100 to 110), the substance panel, and **7 device check-ins** unlocked.
-5. **Take Daily Survey**: answer both questions. **+5** for saving, **+5 bonus** if ratings improved since the last survey (try Low mood 1, Worry 2).
+5. **Take Daily Survey**: low mood, loss of interest, and "Did you do one substance-free thing you enjoyed today?" **+5** for saving, **+5** more for answering Yes (behavioral activation).
 6. Mood graph, then Logs, then finish on **Resources**.
 
-Profile menu > **Next device reading** switches the next check-in between "Nothing detected" and "Alcohol detected" for questions from judges.
+For a week-long demo, see Admin below.
 
 ## Points rules
 
@@ -33,28 +33,43 @@ Profile menu > **Next device reading** switches the next check-in between "Nothi
 | --- | --- |
 | First device check-in of the day | +10 |
 | Saving the Daily Survey (at least one answer) | +5 |
-| Bonus: at least one rating lower than your last answer to that question, and none higher | +5 |
-| Repeating a check-in or editing a saved survey | 0 |
+| Answering Yes to "Did you do one substance-free thing you enjoyed today?" | +5 |
+| Repeating a check-in or editing a saved survey (points are set by the first save) | 0 |
 
 Streak = consecutive days with a log-in, check-in or survey.
 
 ## Key tags
 
-Two physical tags stand in for the EaseTrack device. Profile menu > **Key tags and NFC** shows the setup.
+Two tags stand in for the EaseTrack device. Profile icon > **Key tags and NFC** shows the exact links to copy.
 
-- **NFC tags (13.56 MHz, e.g. NTAG213/215):** write a URL record with the free *NFC Tools* app: `<your site>/?tag=checkin` on one tag and `<your site>/?tag=reset` on the other. Tapping an iPhone XS or newer, or most Android phones, opens EaseTrack and runs the action. No app install needed.
-- **125 kHz fobs (EM4100 style, most door key fobs):** phones cannot read these. Use a USB RFID reader on the laptop (it types the tag number and Enter like a keyboard). With nothing paired, any tag starts a check-in; pair one tag to **Reset demo** in the Key tags screen.
-- **Android Chrome only:** the Key tags screen can listen with the phone's own NFC and match tag serial numbers.
+| Tag | Link to write on it | What happens |
+| --- | --- | --- |
+| Tag 1 | `<your site>/?tag=clean` | Check-in, nothing detected |
+| Tag 2 | `<your site>/?tag=detected` | Check-in, substance detected (pick which in Admin; default Stimulants) |
+| optional | `<your site>/?tag=reset` | Reset the demo |
 
-Not sure which kind you have? Hold one to an Android phone or open NFC Tools on an iPhone and scan. If nothing happens, it's 125 kHz.
+Every tag scan adds a new day on top of the current history (once today has a check-in, the next tag scan logs tomorrow), so judges can tap the tags again and again. The on-screen Check In button keeps one check-in per day unless time skip is on.
+
+- **NFC tags (13.56 MHz, e.g. NTAG213/215):** in the free *NFC Tools* app: Write > Add a record > URL > paste the link > Write, then hold the tag to the phone. iPhone XS or newer and most Android phones open EaseTrack and start the check-in.
+- **125 kHz fobs:** phones cannot read these. Use a USB RFID reader on the laptop and pair each fob in Key tags and NFC.
+
+## Admin (showcase only)
+
+Profile icon > **Admin (showcase)**:
+
+- **The Check In button reads:** nothing detected, or substance detected.
+- **Substance for a detected check-in:** alcohol, fentanyl, other opioids, stimulants, cannabis or benzodiazepines. Tag 2 uses this too.
+- **Time skip:** each new check-in moves to the next day, so several scans in a row build a week on top of the history already there. You can also turn it on from Home: after a check-in, tap **Simulate more days**, then **Go to [next day]** or just scan again. **Skip a day** leaves a missed day (the streak resets). **Start a fresh week** clears the history so judges watch a week fill in from day 1.
+- **Quick scans:** 2 seconds per check-in instead of 10, for building a week fast.
+- **Reset demo** turns time skip off and restores the six seeded days.
 
 ## Files
 
 | Path | What it does |
 | --- | --- |
 | `index.html`, `styles.css`, `app.js` | Shell, layout, routing and taps |
-| `src/seed.js` | Fictional account, substance list, six seeded days, bonus rule |
-| `src/store.js` | Versioned local storage (`easetrack.demo.v2`), validation, points, streak, milestones |
+| `src/seed.js` | Fictional account, substance list, six seeded days |
+| `src/store.js` | Versioned local storage (`easetrack.demo.v4`), validation, points, streak, milestones |
 | `src/scan.js` | Timed check-in states, cancel, double-start guard |
 | `src/charts.js` | Week strip, BrAC line, mood and worry lines (SVG) |
 | `src/screens.js`, `survey.js`, `logs.js`, `mood.js`, `rewards.js`, `resources.js` | Screens |

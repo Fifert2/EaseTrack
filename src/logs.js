@@ -6,7 +6,8 @@
   const surveyLine = (r) => {
     if (!r.surveySubmitted) return 'No survey';
     const v = (x) => (x === null ? 'skipped' : `${x} ${ET.RATINGS[x].toLowerCase()}`);
-    return `Low mood ${v(r.lowMood)} · Worry ${v(r.worry)}`;
+    const a = r.activity === null ? '' : ` · Enjoyed activity: ${r.activity ? 'yes' : 'not today'}`;
+    return `Low mood ${v(r.lowMood)} · Loss of interest ${v(r.lowInterest)}${a}`;
   };
   V.surveyLine = surveyLine;
 
@@ -67,7 +68,7 @@
             : '<p class="muted">No device check-in this day.</p>'
         }
         <h3 class="mini-title">Daily Survey</h3>
-        <p>${surveyLine(r)}${r.moodBonus ? ' · <span class="pill ok">+5 improvement bonus</span>' : ''}</p>
+        <p>${surveyLine(r)}${r.activityAwarded ? ' · <span class="pill ok">+5 enjoyable activity</span>' : ''}</p>
         <div class="sheet-actions">
           <button class="btn ghost" data-action="download-log" data-date="${date}">Download CSV</button>
           ${r.scanCompleted ? `<button class="btn ghost" data-action="pick-result" data-date="${date}">Open reading</button>` : ''}

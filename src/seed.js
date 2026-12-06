@@ -23,34 +23,14 @@
     return { panel, brac, readAt };
   };
 
-  // Bonus rule: +5 when at least one rating is lower (better) than the most recent earlier
-  // answer to the same question, and no answered rating is higher (worse).
-  ET.computeBonus = (records, date, lowMood, worry) => {
-    const prevFor = (key) => {
-      const earlier = records
-        .filter((r) => r.date < date && r.surveySubmitted && r[key] !== null)
-        .sort((a, b) => (a.date < b.date ? 1 : -1));
-      return earlier.length ? earlier[0][key] : null;
-    };
-    let improved = false;
-    let worse = false;
-    [['lowMood', lowMood], ['worry', worry]].forEach(([key, cur]) => {
-      const prev = prevFor(key);
-      if (cur === null || prev === null) return;
-      if (cur < prev) improved = true;
-      if (cur > prev) worse = true;
-    });
-    return improved && !worse;
-  };
-
-  // offset, detected substances, BrAC, read time, survey [lowMood, worry] or null
+  // offset, detected substances, BrAC, read time, survey [lowMood, lowInterest, enjoyable activity] or null
   const PLAN = [
-    [-6, ['cannabis'], 0.0, '8:05 AM', [3, 3]],
-    [-5, [], 0.0, '7:52 AM', [3, 2]],
-    [-4, ['alcohol'], 0.031, '9:14 AM', [3, 3]],
+    [-6, ['cannabis'], 0.0, '8:05 AM', [3, 3, false]],
+    [-5, [], 0.0, '7:52 AM', [3, 2, true]],
+    [-4, ['alcohol'], 0.031, '9:14 AM', [3, 3, false]],
     [-3, [], 0.0, '8:20 AM', null],
-    [-2, [], 0.0, '7:47 AM', [2, null]],
-    [-1, [], 0.0, '8:11 AM', [2, 2]],
+    [-2, [], 0.0, '7:47 AM', [2, null, true]],
+    [-1, [], 0.0, '8:11 AM', [2, 2, true]],
   ];
 
   ET.buildSeed = (today) => {
@@ -64,12 +44,13 @@
         scan: ET.makeReading(detected, brac, time),
         surveySubmitted: !!survey,
         lowMood: survey ? survey[0] : null,
-        worry: survey ? survey[1] : null,
-        moodBonus: false,
+        lowInterest: survey ? survey[1] : null,
+        activity: survey ? survey[2] : null,
+        activityAwarded: !!(survey && survey[2] === true),
       };
-      if (survey) rec.moodBonus = ET.computeBonus(records, date, rec.lowMood, rec.worry);
       records.push(rec);
     });
-    return { version: 2, demoDate: today, signedIn: false, records };
+    // baseDate = the real day this scenario was made; demoDate can move ahead of it in time-skip mode.
+    return { version: 4, demoDate: today, baseDate: today, sim: null, signedIn: false, records };
   };
 })(window.ET);

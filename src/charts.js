@@ -74,7 +74,7 @@
       <text x="${L}" y="10" class="axis-title">BrAC (g/210L)</text></svg>`;
   };
 
-  // Two separate lines (low mood, worry) on a fixed 0 to 4 scale. Skipped answers leave gaps.
+  // Two separate lines (low mood, loss of interest) on a fixed 0 to 4 scale. Skipped answers leave gaps.
   C.mood = (n) => {
     const today = S().state.demoDate;
     const days = Array.from({ length: n }, (_, i) => ET.addDays(today, i - (n - 1)));
@@ -105,7 +105,7 @@
       });
       return `<path d="${path}" class="${cls}-line"/>${dots}`;
     };
-    out += series('lowMood', 'mood', -2) + series('worry', 'worry', 2);
-    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Self-reported low mood and worry, last ${n} days, 0 to 4 scale">${out}</svg>`;
+    out += series('lowMood', 'mood', -2) + series('lowInterest', 'worry', 2);
+    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Self-reported low mood and loss of interest, last ${n} days, 0 to 4 scale">${out}</svg>`;
   };
 })(window.ET);

@@ -1,10 +1,11 @@
 /* Demo state: one record per date, saved on this device only. */
 (function (ET) {
-  const KEY = 'easetrack.demo.v2';
+  const KEY = 'easetrack.demo.v4';
   const TAG_KEY = 'easetrack.tags.v1';
   const PREF_KEY = 'easetrack.prefs.v1';
 
-  const S = (ET.store = { state: null, storage: 'device', recovered: false, tags: {}, prefs: { nextReading: 'clean' } });
+  const DEFAULT_PREFS = { nextReading: 'clean', detectedSubstance: 'stimulants', quickScans: false };
+  const S = (ET.store = { state: null, storage: 'device', recovered: false, tags: {}, prefs: { ...DEFAULT_PREFS } });
 
   const LS = (() => {
     try {
@@ -21,9 +22,11 @@
   const isRating = (v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 4);
   const valid = (st) =>
     !!st &&
-    st.version === 2 &&
+    st.version === 4 &&
     typeof st.demoDate === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(st.demoDate) &&
+    typeof st.baseDate === 'string' &&
+    (st.sim === null || (typeof st.sim === 'object' && typeof st.sim.start === 'string')) &&
     typeof st.signedIn === 'boolean' &&
     Array.isArray(st.records) &&
     st.records.every(
@@ -33,9 +36,10 @@
         typeof r.scanCompleted === 'boolean' &&
         typeof r.surveySubmitted === 'boolean' &&
         typeof r.loggedIn === 'boolean' &&
-        typeof r.moodBonus === 'boolean' &&
+        typeof r.activityAwarded === 'boolean' &&
+        (r.activity === null || typeof r.activity === 'boolean') &&
         isRating(r.lowMood) &&
-        isRating(r.worry) &&
+        isRating(r.lowInterest) &&
         (r.scan === null || (typeof r.scan === 'object' && typeof r.scan.panel === 'object'))
     );
 
@@ -61,13 +65,17 @@
     const today = ET.today();
     const saved = readJSON(KEY);
     if (saved !== null && !valid(saved)) S.recovered = true;
-    // A saved scenario from an earlier day is reseeded so "today" is always the demo date.
-    S.state = valid(saved) && saved.demoDate === today ? saved : ET.buildSeed(today);
+    // A scenario saved on an earlier real day is reseeded, so each showcase day starts fresh.
+    S.state = valid(saved) && saved.baseDate === today ? saved : ET.buildSeed(today);
     S.save();
     const tags = readJSON(TAG_KEY);
     S.tags = tags && typeof tags === 'object' ? tags : {};
     const prefs = readJSON(PREF_KEY);
-    if (prefs && (prefs.nextReading === 'clean' || prefs.nextReading === 'detected')) S.prefs = prefs;
+    if (prefs && typeof prefs === 'object') {
+      if (prefs.nextReading === 'clean' || prefs.nextReading === 'detected') S.prefs.nextReading = prefs.nextReading;
+      if (ET.SUBSTANCES.some((x) => x.key === prefs.detectedSubstance)) S.prefs.detectedSubstance = prefs.detectedSubstance;
+      S.prefs.quickScans = prefs.quickScans === true;
+    }
   };
   S.save = () => writeJSON(KEY, S.state);
   S.saveTags = () => writeJSON(TAG_KEY, S.tags);
@@ -82,7 +90,7 @@
   S.ensureRec = (date) => {
     let r = S.rec(date);
     if (!r) {
-      r = { date, loggedIn: false, scanCompleted: false, scan: null, surveySubmitted: false, lowMood: null, worry: null, moodBonus: false };
+      r = { date, loggedIn: false, scanCompleted: false, scan: null, surveySubmitted: false, lowMood: null, lowInterest: null, activity: null, activityAwarded: false };
       S.state.records.push(r);
       S.state.records.sort((a, b) => (a.date < b.date ? -1 : 1));
     }
@@ -92,7 +100,7 @@
 
   /* ---------- derived numbers ---------- */
   S.isActive = (r) => !!r && (r.loggedIn || r.scanCompleted || r.surveySubmitted);
-  S.pointsFor = (r) => (r.scanCompleted ? 10 : 0) + (r.surveySubmitted ? 5 : 0) + (r.moodBonus ? 5 : 0);
+  S.pointsFor = (r) => (r.scanCompleted ? 10 : 0) + (r.surveySubmitted ? 5 : 0) + (r.activityAwarded ? 5 : 0);
   S.points = () => S.state.records.reduce((sum, r) => sum + S.pointsFor(r), 0);
   S.checkins = () => S.state.records.filter((r) => r.scanCompleted).length;
   S.surveys = () => S.state.records.filter((r) => r.surveySubmitted).length;
@@ -146,39 +154,60 @@
     S.save();
   };
 
-  S.commitScan = () => {
+  /* ---------- time skip (admin, showcase only) ---------- */
+  S.setSim = (on) => {
+    S.state.sim = on ? { start: S.state.demoDate } : null;
+    S.save();
+  };
+  S.simDay = () => (S.state.sim ? Math.round((ET.parseISO(S.state.demoDate) - ET.parseISO(S.state.sim.start)) / 864e5) + 1 : 0);
+  S.advanceDay = () => {
+    S.state.demoDate = ET.addDays(S.state.demoDate, 1);
+    S.save();
+  };
+  // An empty history, signed in, with time skip on: each scan then builds the week from day 1.
+  S.freshWeek = () => {
+    const today = ET.today();
+    S.state = { version: 4, demoDate: today, baseDate: today, sim: { start: today }, signedIn: true, records: [] };
+    S.save();
+  };
+  S.reading = (mode) => {
+    const m = mode || S.prefs.nextReading;
+    if (m !== 'detected') return ET.makeReading([], 0.0, ET.clock());
+    const key = S.prefs.detectedSubstance;
+    return ET.makeReading([key], key === 'alcohol' ? 0.042 : 0.0, ET.clock());
+  };
+
+  S.commitScan = (mode) => {
     const before = doneIds();
     const r = S.ensureRec(S.state.demoDate);
     r.loggedIn = true;
     const awarded = !r.scanCompleted;
     if (awarded) {
       r.scanCompleted = true;
-      r.scan =
-        S.prefs.nextReading === 'detected'
-          ? ET.makeReading(['alcohol'], 0.042, ET.clock())
-          : ET.makeReading([], 0.0, ET.clock());
+      r.scan = S.reading(mode);
     }
     S.save(); // survey answers on this record are left untouched
     return { awarded, unlocked: newlyUnlocked(before) };
   };
 
-  S.saveSurvey = (lowMood, worry) => {
+  S.saveSurvey = (lowMood, lowInterest, activity) => {
     const before = doneIds();
     const r = S.ensureRec(S.state.demoDate);
     const firstSave = !r.surveySubmitted;
     r.loggedIn = true;
     r.lowMood = lowMood;
-    r.worry = worry;
+    r.lowInterest = lowInterest;
+    r.activity = activity;
     if (firstSave) {
       r.surveySubmitted = true;
-      r.moodBonus = ET.computeBonus(S.state.records, r.date, lowMood, worry); // locked after the first save
+      r.activityAwarded = activity === true; // points are set by the first save; edits never change them
     }
     S.save(); // the device reading on this record is left untouched
-    return { firstSave, bonus: firstSave && r.moodBonus, unlocked: newlyUnlocked(before) };
+    return { firstSave, activityPts: firstSave && r.activityAwarded, unlocked: newlyUnlocked(before) };
   };
 
   S.toCSV = (records) => {
-    const head = ['date', 'device_check_in', 'read_time', 'brac_g_per_210L', ...ET.SUBSTANCES.map((s) => s.key), 'survey', 'low_mood_0to4', 'worry_0to4', 'points', 'note'];
+    const head = ['date', 'device_check_in', 'read_time', 'brac_g_per_210L', ...ET.SUBSTANCES.map((s) => s.key), 'survey', 'low_mood_0to4', 'loss_of_interest_0to4', 'enjoyable_activity', 'points', 'note'];
     const rows = records.map((r) => [
       r.date,
       r.scanCompleted ? 'yes' : 'no',
@@ -187,7 +216,8 @@
       ...ET.SUBSTANCES.map((s) => (r.scan ? (r.scan.panel[s.key] ? 'detected' : 'not detected') : '')),
       r.surveySubmitted ? 'yes' : 'no',
       r.lowMood === null ? '' : r.lowMood,
-      r.worry === null ? '' : r.worry,
+      r.lowInterest === null ? '' : r.lowInterest,
+      r.activity === null ? '' : r.activity ? 'yes' : 'no',
       S.pointsFor(r),
       'FICTIONAL DEMO DATA',
     ]);

@@ -1,11 +1,14 @@
 /* Key tags. Three ways a physical tag can drive the demo:
-   1. NFC tag written with a URL (?tag=checkin or ?tag=reset): tapping a phone opens EaseTrack and acts.
+   1. NFC tag written with a URL (?tag=clean, ?tag=detected or ?tag=reset): tapping a phone opens EaseTrack and acts.
+      ?tag=checkin still works and means the same as ?tag=clean.
    2. USB RFID reader on the laptop: it types the tag number and Enter like a keyboard.
    3. Web NFC on Android Chrome: the app listens and reads the tag's serial number. */
 (function (ET) {
   const S = ET.store;
   const V = ET.screens;
   const T = (ET.tags = { pairing: null, nfcActive: false });
+  const LABELS = { clean: 'Check-in: nothing detected', detected: 'Check-in: substance detected', reset: 'Reset demo' };
+  T.normalize = (a) => (a === 'checkin' ? 'clean' : LABELS[a] ? a : null);
 
   T.urlFor = (action) => `${location.origin}${location.pathname}?tag=${action}`;
 
@@ -17,7 +20,7 @@
     params.delete('tag');
     const qs = params.toString();
     history.replaceState(null, '', location.pathname + (qs ? `?${qs}` : '') + location.hash);
-    return tag === 'checkin' || tag === 'reset' ? tag : null;
+    return T.normalize(tag);
   };
 
   // A scanned code: pair it, or run the action it was paired with.
@@ -27,13 +30,13 @@
     if (T.pairing) {
       S.tags[code] = T.pairing;
       S.saveTags();
-      ET.toast(`Tag ${ET.esc(code.slice(-6))} paired to <strong>${T.pairing === 'checkin' ? 'Check In' : 'Reset demo'}</strong>`);
+      ET.toast(`Tag …${ET.esc(code.slice(-6))} paired to <strong>${LABELS[T.pairing]}</strong>`);
       T.pairing = null;
       ET.renderOverlay('tags');
       return;
     }
     const known = Object.keys(S.tags).length > 0;
-    const action = S.tags[code] || (known ? null : 'checkin'); // with nothing paired, any tag checks in
+    const action = T.normalize(S.tags[code]) || (known ? null : 'clean'); // with nothing paired, any tag checks in
     if (!action) {
       ET.toast('Tag not recognized. Pair it from the profile menu.');
       return;
@@ -90,15 +93,18 @@
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tagTitle">
         <div class="sheet-grip" aria-hidden="true"></div>
         <h2 id="tagTitle">Key tags</h2>
-        <p class="sub">Use your two key tags as the physical “device”: one starts a check-in, one resets the demo between judges.</p>
-        <h3 class="mini-title">USB reader on the laptop</h3>
-        ${row('checkin', 'Check In tag')}
-        ${row('reset', 'Reset demo tag')}
-        <p class="fine">Tap “Pair a tag”, then scan. With nothing paired, any tag starts a check-in.</p>
+        <p class="sub">One tag checks in with nothing detected; the other checks in with a substance detected (choose which in Admin).</p>
         <h3 class="mini-title">Phone tap (NFC tags)</h3>
-        <p class="small">Write these links onto the tags with a free app such as NFC Tools. Tapping the phone opens EaseTrack and runs the action.</p>
-        <div class="url-box"><code>${ET.esc(T.urlFor('checkin'))}</code><button class="btn ghost small" data-action="copy" data-text="${ET.esc(T.urlFor('checkin'))}">Copy</button></div>
-        <div class="url-box"><code>${ET.esc(T.urlFor('reset'))}</code><button class="btn ghost small" data-action="copy" data-text="${ET.esc(T.urlFor('reset'))}">Copy</button></div>
+        <p class="small">Write one link onto each tag with the free NFC Tools app (Write, Add a record, URL). Tapping a phone to the tag opens EaseTrack and starts that check-in.</p>
+        <p class="fine">Tag 1: nothing detected</p>
+        <div class="url-box"><code>${ET.esc(T.urlFor('clean'))}</code><button class="btn ghost small" data-action="copy" data-text="${ET.esc(T.urlFor('clean'))}">Copy</button></div>
+        <p class="fine">Tag 2: substance detected</p>
+        <div class="url-box"><code>${ET.esc(T.urlFor('detected'))}</code><button class="btn ghost small" data-action="copy" data-text="${ET.esc(T.urlFor('detected'))}">Copy</button></div>
+        <h3 class="mini-title">USB reader on the laptop</h3>
+        ${row('clean', 'Nothing detected tag')}
+        ${row('detected', 'Substance detected tag')}
+        ${row('reset', 'Reset demo tag (optional)')}
+        <p class="fine">Tap “Pair a tag”, then scan it. With nothing paired, any tag checks in with nothing detected.</p>
         ${
           T.nfcSupported()
             ? `<button class="btn ghost block" data-action="nfc-listen">${T.nfcActive ? 'Listening for NFC tags' : 'Read tags with this phone (Android Chrome)'}</button>`

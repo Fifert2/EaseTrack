@@ -22,7 +22,7 @@
         <ul class="earn-list">
           <li><b>+10</b> First device check-in each day</li>
           <li><b>+5</b> Saving the Daily Survey</li>
-          <li><b>+5</b> Bonus when your ratings improve since your last survey</li>
+          <li><b>+5</b> Doing one substance-free thing you enjoy (asked in the survey)</li>
           <li><b>Streak</b> Any day you log in, check in or answer the survey</li>
         </ul>
       </div>
@@ -45,7 +45,7 @@
             const parts = [];
             if (r.scanCompleted) parts.push('check-in +10');
             if (r.surveySubmitted) parts.push('survey +5');
-            if (r.moodBonus) parts.push('bonus +5');
+            if (r.activityAwarded) parts.push('activity +5');
             return `<li><span>${r.date === today ? 'Today' : ET.fmtDate(r.date)}</span><span class="muted">${parts.join(' · ') || 'logged in'}</span><strong>+${S.pointsFor(r)}</strong></li>`;
           })
           .join('')}

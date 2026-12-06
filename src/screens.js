@@ -12,7 +12,7 @@
       <div class="logo-mark" aria-hidden="true">${ET.logo}</div>
       <h1 class="login-title">EaseTrack</h1>
       <p class="tagline">Recovery check-ins, mood and support in one place.</p>
-      ${ET.ui.pendingTag === 'checkin' ? '<p class="notice">Key tag read. Sign in and your check-in starts right away.</p>' : ''}
+      ${ET.ui.pendingTag && ET.ui.pendingTag !== 'button' ? '<p class="notice">Key tag read. Sign in and your check-in starts right away.</p>' : ''}
       <form id="loginForm" class="card login-card" autocomplete="off">
         <label class="field">Email
           <input type="email" name="email" value="${ET.esc(ET.ACCOUNT.email)}" spellcheck="false">
@@ -29,6 +29,9 @@
     const st = S.state;
     const t = S.rec(st.demoDate);
     const done = !!(t && t.scanCompleted);
+    const next = ET.fmtDate(ET.addDays(st.demoDate, 1));
+    // Time skip on and today logged: the next Check In (button or tag) becomes the next day.
+    const rolling = done && !!st.sim;
     return `
       <section class="hello">
         <div>
@@ -38,6 +41,7 @@
         <div class="stat-chips">
           <a class="chip" href="#rewards"><strong>${S.streak()}</strong> day streak</a>
           <a class="chip" href="#rewards"><strong>${S.points()}</strong> pts</a>
+          ${st.sim ? `<button class="chip chip-sim" data-action="open-admin">Time skip · day ${S.simDay()}</button>` : ''}
         </div>
       </section>
       <section class="card">
@@ -46,16 +50,26 @@
         <p class="legend"><span class="lg"><span class="key key-ok"></span>Checked in</span><span class="lg"><span class="key key-det"></span>Substance detected</span><span class="lg"><span class="key key-none"></span>No check-in</span></p>
       </section>
       <section class="checkin-wrap">
-        <button class="checkin-btn${done ? ' is-done' : ''}" data-action="start-scan" aria-describedby="checkin-hint">
+        <button class="checkin-btn${done && !rolling ? ' is-done' : ''}" data-action="start-scan" aria-describedby="checkin-hint">
           <span class="checkin-label">Check In</span>
-          ${done ? '<span class="checkin-sub">Done today</span>' : ''}
+          ${rolling ? `<span class="checkin-sub">Next: ${ET.esc(next)}</span>` : done ? '<span class="checkin-sub">Done today</span>' : ''}
         </button>
         <p id="checkin-hint" class="hint">${
-          done
-            ? `Checked in today at ${ET.esc(t.scan.readAt)}. Running it again shows the same result; points stay the same.`
-            : 'Bring your phone near your EaseTrack device, then tap Check In. Today’s first check-in earns <strong>+10 points</strong>.'
+          rolling
+            ? `Time skip is on. Tap Check In or scan a tag to log <strong>${ET.esc(next)}</strong>. Earlier days stay.`
+            : done
+              ? `Checked in today at ${ET.esc(t.scan.readAt)}. Running it again shows the same result; points stay the same.`
+              : 'Bring your phone near your EaseTrack device, then tap Check In. Today’s first check-in earns <strong>+10 points</strong>.'
         }</p>
-        ${done ? '<a class="btn ghost" href="#result">View today’s result</a>' : ''}
+        ${
+          done
+            ? `<div class="actions-row center-row"><a class="btn ghost" href="#result">View today’s result</a>${
+                rolling
+                  ? `<button class="btn primary" data-action="next-day">Go to ${ET.esc(next)} ›</button>`
+                  : '<button class="btn ghost" data-action="sim-on">Simulate more days</button>'
+              }</div>`
+            : ''
+        }
       </section>`;
   };
 
@@ -65,7 +79,7 @@
       <p class="scan-status" id="scanStatus" aria-live="assertive">${ET.esc(ET.scan.steps[0][1])}</p>
       <div class="progress" aria-hidden="true"><div class="progress-bar" id="scanBar"></div></div>
       <ol class="scan-steps">${ET.scan.steps.map((s, i) => `<li data-step="${i}">${ET.esc(s[1])}</li>`).join('')}</ol>
-      <p class="scan-note">Simulated device read · fictional data</p>
+      <p class="scan-note">Simulated device read · fictional data${S.state.sim ? ` · simulated ${ET.esc(ET.fmtDate(S.state.demoDate))}` : ''}</p>
       <button class="btn light" data-action="cancel-scan">Cancel</button>
     </section>`;
 
@@ -133,6 +147,7 @@
       </div>
       <div class="actions-row">
         ${isToday && !(S.rec(st.demoDate) && S.rec(st.demoDate).surveySubmitted) ? '<button class="btn primary" data-action="open-survey">Take Daily Survey</button>' : ''}
+        ${isToday && st.sim ? `<button class="btn primary" data-action="next-day">Next day ›</button>` : ''}
         <a class="btn ghost" href="#logs">See it in Logs</a>
         <a class="btn ghost" href="#home">Home</a>
       </div>`;
